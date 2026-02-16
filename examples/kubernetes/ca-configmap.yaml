@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ca-certificates
+  namespace: kube-system
+data:
+  # Replace with your actual CA certificate content
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIFazCCA1OgAwIBAgIUQkE1... (Your CA certificate content here)
+    ... 
+    -----END CERTIFICATE-----
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: example-pod-with-ca
+  namespace: default
+spec:
+  containers:
+  - name: app
+    image: nginx:alpine
+    volumeMounts:
+    - name: ca-certificates
+      mountPath: /usr/local/share/ca-certificates/custom-ca.crt
+      subPath: ca.crt
+      readOnly: true
+    # For Alpine-based images, add this command to update CA certificates
+    command:
+    - sh
+    - -c
+    - |
+      # Copy CA certificate
+      cp /usr/local/share/ca-certificates/custom-ca.crt /tmp/
+      
+      # Update CA certificates (Alpine)
+      update-ca-certificates
+      
+      # Start your application
+      nginx -g 'daemon off;'
+  volumes:
+  - name: ca-certificates
+    configMap:
+      name: ca-certificates

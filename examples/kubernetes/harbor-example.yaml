@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: harbor
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: harbor-tls
+  namespace: harbor
+type: kubernetes.io/tls
+data:
+  # Base64 encoded certificate and key
+  # Create with: kubectl create secret tls harbor-tls --cert=cert.pem --key=key.pem --dry-run=client -o yaml
+  tls.crt: LS0tLS1CRUdJTi... (base64 encoded certificate)
+  tls.key: LS0tLS1CRUdJTi... (base64 encoded private key)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: harbor-ca
+  namespace: harbor
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIFazCCA1OgAwIBAgIUQkE1... (Your CA certificate content)
+    -----END CERTIFICATE-----
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: harbor-ingress
+  namespace: harbor
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - harbor.rubikmh.io
+    - notary.harbor.rubikmh.io
+    secretName: harbor-tls
+  rules:
+  - host: harbor.rubikmh.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: harbor
+            port:
+              number: 80
+  - host: notary.harbor.rubikmh.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: harbor-notary
+            port:
+              number: 4443
